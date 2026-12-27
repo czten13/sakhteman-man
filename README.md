@@ -83,6 +83,8 @@ buildozer android debug
 
 - **خطای `Aidl not found, please install it`**: Buildozer 1.6.0 همیشه آخرین نسخه build-tools را از sdkmanager می‌خواهد؛ در حال حاضر آخرین نسخه یک pre-release است (`build-tools;38.0.0-rc1`) که شناسه آن به شکل اشتباه `38.0.0rc1` نرمال‌سازی می‌شود، چیزی نصب نمی‌شود و Buildozer در بررسی `aidl` متوقف می‌شود (kivy/buildozer#2067). به همین دلیل ورک‌فلوی `build-apk.yml` قبل از اجرای Buildozer، نسخه پایدار `build-tools;37.0.0` (همراه با `aidl`)، `platform-tools` و `platforms;android-33` را با `sdkmanager` نصب و مجوزها را خودکار می‌پذیرد. اگر روزی خواستید نسخه build-tools را عوض کنید، متغیر `ANDROID_BUILD_TOOLS` در بالای `build-apk.yml` را تغییر دهید.
 - **کش ناقص**: کلید کش شامل نسخه (`v2`) و هش `buildozer.spec` و همین ورک‌فلو است؛ برای باطل‌کردن کش قدیمی، عدد نسخه را در `key` و `restore-keys` یکی زیاد کنید. مرحله Prepare SDK هر بار اجرا می‌شود و اجزای جاافتاده را ترمیم می‌کند.
+- **دیدن لاگ ساخت**: خروجی کامل ساخت در artifact با نام `build-logs` ذخیره می‌شود (`build.log` و در صورت خطا `build-error.log` با ۳۰۰ خط آخر). اگر ساخت قرمز شد، `build-error.log` را از بخش Artifacts همان اجرا دانلود کنید.
+- **فضای دیسک رانر**: رانرهای گیت‌هاب حدود ۱۴ گیگابایت دیسک دارند؛ مرحله «Free disk space» ابزارهای از پیش نصب‌شده‌ای که استفاده نمی‌شوند (مثل SDK اندروید خود رانر و dotnet) را حذف می‌کند تا SDK/NDK و ساخت دو معماری جا شود.
 
 ## نکته‌ها و محدودیت‌ها
 

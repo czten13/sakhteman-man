@@ -14,8 +14,9 @@ source.exclude_patterns = *.pyc,*.pyo,buildozer.spec,README.md,requirements.txt
 
 version = 0.1.0
 
-# Kivy + Persian text shaping libraries
-requirements = python3,kivy==2.3.1,arabic-reshaper,python-bidi
+# Kivy + Persian text shaping libraries.
+# Kivy 2.3.2 is the version p4a's recipe defaults to (tested with current NDK).
+requirements = python3,kivy==2.3.2,arabic-reshaper,python-bidi
 
 orientation = portrait
 fullscreen = 0
@@ -41,5 +42,6 @@ optimize_python = 2
 
 [buildozer]
 
-log_level = 2
+# 1 = INFO (keeps CI logs compact; use 2 for debugging locally)
+log_level = 1
 warn_on_root = 1

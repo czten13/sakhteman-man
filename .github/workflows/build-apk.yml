@@ -13,6 +13,7 @@ env:
   # aborts with "Aidl not found" (kivy/buildozer#2067). Pre-installing this
   # stable version before buildozer runs keeps the aidl check green.
   ANDROID_BUILD_TOOLS: "37.0.0"
+  NO_COLOR: "1"
 
 jobs:
   build:
@@ -22,6 +23,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          # The runner's 14 GB disk is tight for SDK + NDK + two architectures.
+          # These preinstalled tools are not used by this build.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/share/swift
+          sudo apt-get clean
+          df -h /
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -106,7 +116,24 @@ jobs:
           echo "SDK ready: platform android-${API}, build-tools ${ANDROID_BUILD_TOOLS}"
 
       - name: Build debug APK
-        run: buildozer -v android debug
+        run: |
+          set -o pipefail
+          buildozer android debug 2>&1 | tee build.log
+
+      - name: Save failure summary
+        if: failure()
+        run: tail -n 300 build.log > build-error.log || true
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-logs
+          path: |
+            build.log
+            build-error.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
