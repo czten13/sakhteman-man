@@ -18,6 +18,12 @@ version = 0.1.0
 # Kivy 2.3.2 is the version p4a's recipe defaults to (tested with current NDK).
 requirements = python3,kivy==2.3.2,arabic-reshaper,python-bidi
 
+# Use p4a's develop branch: p4a master (the default in Buildozer 1.6.0) is
+# broken for default builds since Aug 2026 (kivy/python-for-android#3364,
+# #3411: e.g. "cannot import name 'capture_logging'" on the second arch).
+# develop contains the fix.
+p4a.branch = develop
+
 orientation = portrait
 fullscreen = 0
 icon.filename = %(source.dir)s/assets/icon.png
