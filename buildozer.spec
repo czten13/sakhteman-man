@@ -21,13 +21,21 @@ orientation = portrait
 fullscreen = 0
 icon.filename = %(source.dir)s/assets/icon.png
 
-# Android platform
+# Android platform.
+# Uses Java 17 (set up by the CI workflow) and API 33 (p4a-compatible).
 android.api = 33
 android.minapi = 24
 android.archs = arm64-v8a, armeabi-v7a
+# Accept SDK licenses automatically while buildozer calls sdkmanager.
 android.accept_sdk_license = True
 android.allow_backup = True
 android.debug_artifact = apk
+# NOTE: build-tools are pinned in GitHub Actions (see build-apk.yml), because
+# Buildozer 1.6.0 always requests the latest build-tools from sdkmanager; that
+# is currently a pre-release (38.0.0-rc1) whose id gets normalized to
+# "38.0.0rc1" (invalid), leaving the SDK without `aidl` and failing the build
+# with "Aidl not found" (kivy/buildozer#2067). The workflow pre-installs the
+# stable build-tools 37.0.0 (which includes aidl) before running buildozer.
 
 optimize_python = 2
 

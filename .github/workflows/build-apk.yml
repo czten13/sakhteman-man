@@ -5,6 +5,15 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+env:
+  # Stable build-tools that still ships `aidl`.
+  # Buildozer 1.6.0 always installs the newest build-tools reported by
+  # sdkmanager, which is currently the pre-release 38.0.0-rc1. Buildozer
+  # normalizes that id to "38.0.0rc1" (invalid), installs nothing and then
+  # aborts with "Aidl not found" (kivy/buildozer#2067). Pre-installing this
+  # stable version before buildozer runs keeps the aidl check green.
+  ANDROID_BUILD_TOOLS: "37.0.0"
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -12,15 +21,15 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -29,30 +38,78 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            git zip unzip autoconf libtool pkg-config \
+            git zip unzip curl autoconf libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
             cmake libffi-dev libssl-dev automake
+
+      - name: Cache Buildozer
+        uses: actions/cache@v6
+        with:
+          # Bump the "-v2-" prefix to invalidate stale/partial caches.
+          path: |
+            ~/.buildozer
+            .buildozer
+          key: buildozer-${{ runner.os }}-v2-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml') }}
+          restore-keys: |
+            buildozer-${{ runner.os }}-v2-
 
       - name: Install Buildozer
         run: |
           python -m pip install --upgrade pip
-          python -m pip install buildozer cython==0.29.36
+          # Pinned: the SDK bootstrap below mirrors Buildozer 1.6.0.
+          python -m pip install "buildozer==1.6.0" "cython==0.29.36"
 
-      - name: Cache Buildozer
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.buildozer
-            .buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
-          restore-keys: |
-            buildozer-${{ runner.os }}-
+      - name: Prepare Android SDK (licenses, platform, build-tools, aidl)
+        run: |
+          set -euo pipefail
+
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          SDKMANAGER="$SDK/tools/bin/sdkmanager"
+          API="$(sed -n 's/^android\.api[[:space:]]*=[[:space:]]*//p' buildozer.spec | head -1 | tr -d '[:space:]')"
+          test -n "$API"
+
+          # Bootstrap commandline-tools the same way Buildozer 1.6.0 does, so
+          # `$SDK/tools/bin/sdkmanager` exists even on a fresh runner / empty
+          # cache. A partial cached SDK is wiped and recreated.
+          if [ ! -x "$SDKMANAGER" ]; then
+            rm -rf "$SDK"
+            mkdir -p "$SDK"
+            curl -fsSL -o /tmp/cmdline-tools.zip \
+              "https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip"
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK"
+            rm -f /tmp/cmdline-tools.zip
+          fi
+
+          # Accept all pending SDK licenses automatically (`yes` gets SIGPIPE
+          # when sdkmanager exits, so disable pipefail for this pipeline).
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses > /dev/null
+          set -o pipefail
+
+          # Install or repair the pinned components. Re-running this on a
+          # restored cache fixes an SDK left incomplete by an earlier failure.
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-${API}" \
+            "build-tools;${ANDROID_BUILD_TOOLS}"
+          set -o pipefail
+
+          # Verify the files Buildozer / p4a look for.
+          test -x "$SDK/platform-tools/adb"
+          test -d "$SDK/platforms/android-${API}"
+          AIDL="$SDK/build-tools/${ANDROID_BUILD_TOOLS}/aidl"
+          test -x "$AIDL"
+          # `aidl` without arguments prints usage and exits with code 1, which
+          # is exactly what Buildozer's check expects.
+          "$AIDL" > /dev/null 2>&1 || test $? -eq 1
+          echo "SDK ready: platform android-${API}, build-tools ${ANDROID_BUILD_TOOLS}"
 
       - name: Build debug APK
         run: buildozer -v android debug
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sakhteman-man-apk
           path: bin/*.apk
